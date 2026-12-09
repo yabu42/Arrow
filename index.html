@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><meta name="theme-color" content="#5f6266"><title>ARROW déménage</title>
+<link rel="canonical" href="https://arrow-app.yabudu4263.workers.dev/">
+<style>html,body{margin:0;height:100%;background:#5f6266;color:#e8e2d6;font:16px/1.5 system-ui,sans-serif}
+main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box;gap:6px}
+b{color:#e9c995;letter-spacing:.3em;font-weight:500;font-size:18px}p{max-width:330px;color:#a9b2c0;margin:6px 0}
+a{display:inline-block;margin-top:14px;padding:13px 24px;border-radius:14px;background:#b07a4f;color:#fff;text-decoration:none;font-weight:600}</style></head>
+<body><main><b>ARROW</b><p>ARROW a une nouvelle adresse. Vos joueurs, parties et réglages vous suivent.</p>
+<p>Si vous aviez installé l'appli sur l'écran d'accueil, réinstallez-la depuis la nouvelle adresse.</p>
+<a id="go" href="https://arrow-app.yabudu4263.workers.dev/">Continuer</a></main>
+<script>
+/* Ancienne adresse : on emporte les données de l'appli (localStorage « arrow.* ») vers la nouvelle adresse */
+const NEW='https://arrow-app.yabudu4263.workers.dev/';
+/* Seulement les petites données de l'appareil (connexion, compte, réglages, partie en cours) :
+   joueurs, historique et tournois reviennent tout seuls du compte après la connexion.
+   Le lien reste court : un lien trop long ne s'ouvre pas sur Android. */
+const CLOUD=['profiles','history','history2','tournaments','players','ambByName','lastSetup','lastOther','tomb'];
+const MAX=6000;
+async function enc(o){
+  const u=new TextEncoder().encode(JSON.stringify(o));let b=u,flag='0';
+  if(typeof CompressionStream!=='undefined'){b=new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());flag='1'}
+  let s='';for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));
+  return flag+btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+async function pack(){
+  const o={};
+  for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k||!k.startsWith('arrow.')||CLOUD.includes(k.slice(6)))continue;
+    const v=localStorage.getItem(k);if(v&&v.length<20000)o[k]=v}
+  if(!Object.keys(o).length)return '';
+  let d=await enc(o);
+  /* encore trop long : on retire les plus grosses données, en gardant toujours la connexion et le compte */
+  const keep=['arrow.session','arrow.account','arrow.prefs'];
+  while(d.length>MAX){const big=Object.keys(o).filter(k=>!keep.includes(k)).sort((x,y)=>o[y].length-o[x].length)[0];
+    if(!big)break;delete o[big];d=await enc(o)}
+  return d.length>MAX?'':d}
+(async()=>{
+  let url=NEW;
+  try{
+    const d=await pack(),h=location.hash||'';
+    if(d)url=NEW+'migre#'+new URLSearchParams({d,h});
+    else if(h)url=NEW+h;
+  }catch(e){}
+  document.getElementById('go').href=url;
+  setTimeout(()=>location.replace(url),2500);
+})();
+</script></body></html>
